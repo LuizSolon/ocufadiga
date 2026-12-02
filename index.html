@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>OcuFadiga – coleta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clínico, calmo, instrumento de laboratório
+   IDEA: ficha de protocolo experimental que vira instrumento de medida
+   PICTURE: a própria câmera com os contornos dos olhos; depois o estímulo Stroop
+   COLOUR and TYPE: branco, tinta #14110f, ultramarino #1d2bd8; Inter
+   LAYOUT: uma coluna calma, uma tela por etapa */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#ecebf3);--mute:light-dark(#5d6070,#a3a6b8);--line:light-dark(#dfe1e8,#2a2c3c);--card:light-dark(#f5f6f9,#151726);--acc:#1d2bd8;--acc2:light-dark(#1d2bd8,#7d88ff);--warn:#c9341f;--ok:#178a45}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-tap-highlight-color:transparent}
+.scr{display:none;max-width:680px;margin:0 auto;padding:20px 18px 40px}
+.scr.on{display:block}
+h1{font-size:30px;line-height:1.1;margin:8px 0 6px;text-wrap:balance}
+h2{font-size:22px;line-height:1.2;margin:4px 0 10px}
+p{margin:0 0 12px}.mute{color:var(--mute);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:12px 0}
+label{display:block;font-weight:500;font-size:14px;margin:12px 0 4px}
+input[type=text],input[type=number],select{width:100%;font:16px Inter,sans-serif;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.chk{display:flex;gap:10px;align-items:center;font-weight:400;font-size:15px;margin:10px 0}
+.chk input{width:22px;height:22px;accent-color:var(--acc)}
+button{font:600 16px Inter,sans-serif;min-height:48px;padding:12px 18px;border-radius:12px;border:0;background:var(--acc);color:#fff;cursor:pointer;width:100%;margin-top:12px}
+button.sec{background:transparent;color:var(--acc2);border:1px solid var(--line)}
+button:disabled{opacity:.45}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+details summary{cursor:pointer;font-weight:600;padding:6px 0;min-height:44px;display:flex;align-items:center}
+.camwrap{position:relative;width:100%;aspect-ratio:3/4;max-height:62vh;background:#000;border-radius:16px;overflow:hidden;margin:10px auto}
+#vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#ov{position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1)}
+.pill{display:inline-flex;align-items:center;gap:8px;font-size:14px;padding:6px 12px;border-radius:99px;background:var(--card);border:1px solid var(--line)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--warn)}.dot.ok{background:var(--ok)}
+/* câmera minimizada durante tarefa */
+.camwrap.mini{position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));width:84px;height:112px;aspect-ratio:auto;margin:0;z-index:5;border-radius:10px}
+.camwrap.ghost{opacity:.02;pointer-events:none}
+.vas{margin:28px 0 8px}
+.vas input[type=range]{width:100%;height:44px;accent-color:var(--acc)}
+.vas .anch{display:flex;justify-content:space-between;font-size:14px;color:var(--mute)}
+.vas.untouched input{opacity:.5}
+.cross{font-size:64px;text-align:center;font-weight:300;padding:16vh 0 10px}
+#taskTop{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+#stim{height:34vh;min-height:180px;display:flex;align-items:center;justify-content:center;font-size:clamp(38px,11vw,64px);font-weight:700;letter-spacing:.01em;border-radius:16px;border:3px solid transparent;transition:border-color .12s;margin:14px 0}
+#stim.err{border-color:var(--warn)}
+#resp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#resp button{background:var(--card);color:var(--ink);border:1px solid var(--line);font-size:18px;min-height:64px;margin:0}
+#resp button:active{background:var(--line)}
+#ctrlVid{width:100%;border-radius:14px;background:#000;margin-top:12px;max-height:60vh}
+.warnbar{display:none;background:var(--warn);color:#fff;padding:10px 12px;border-radius:10px;font-size:15px;margin-top:10px}
+.warnbar.on{display:block}
+.live{font-size:13px;color:var(--mute);margin-top:8px;font-variant-numeric:tabular-nums}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.kpi b{display:block;font-size:24px;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi span{font-size:13px;color:var(--mute)}
+.fig{position:relative;height:220px;margin-top:8px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{width:auto;margin:0;min-height:40px;padding:8px 12px;font-size:14px;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.seg button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.dl button{margin:0;font-size:15px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:20;padding:20px}
+.modal.on{display:flex}
+.modal .card{max-width:420px;width:100%;background:var(--bg)}
+.notice{font-size:14px;border-left:3px solid var(--acc);padding:4px 0 4px 12px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- 1. CONFIGURAÇÃO -->
+<section class="scr on" id="s-setup">
+  <h1>OcuFadiga</h1>
+  <p class="mute">Coleta de métricas oculares pela câmera frontal durante uma tarefa cognitiva, com EVA de fadiga mental antes e depois.</p>
+  <p class="notice">O vídeo é processado só neste aparelho e nunca é gravado. Ficam salvos apenas números: abertura dos olhos, piscadas, direção aproximada do olhar e pose da cabeça.</p>
+
+  <div class="card">
+    <label for="pid">ID do participante</label>
+    <input type="text" id="pid" placeholder="ex.: P01" autocomplete="off">
+    <label for="cond">Condição</label>
+    <select id="cond">
+      <option value="stroop">Stroop (fadiga mental)</option>
+      <option value="video">Controle – vídeo neutro</option>
+      <option value="registro">Somente registro (tela neutra)</option>
+    </select>
+    <div id="vidPick" style="display:none">
+      <label for="vfile">Arquivo de vídeo do controle (documentário etc.)</label>
+      <input type="file" id="vfile" accept="video/*">
+    </div>
+    <div class="row">
+      <div><label for="dur">Duração da tarefa (min)</label><input type="number" id="dur" value="30" min="1" max="120" step="1"></div>
+      <div><label for="win">Janela de análise (s)</label><input type="number" id="win" value="60" min="10" max="600" step="10"></div>
+    </div>
+  </div>
+
+  <details class="card">
+    <summary>Opções avançadas</summary>
+    <div class="row">
+      <div><label for="cal">Linha de base (s)</label><input type="number" id="cal" value="30" min="15" max="180"></div>
+      <div><label for="src">Detecção de piscada</label>
+        <select id="src"><option value="ear">EAR calibrado</option><option value="bs">Blendshapes</option></select></div>
+    </div>
+    <p class="mute" style="margin-top:8px">Stroop</p>
+    <div class="row">
+      <div><label for="pinc">Incongruentes (%)</label><input type="number" id="pinc" value="75" min="0" max="100"></div>
+      <div><label for="rwin">Tempo de resposta (ms)</label><input type="number" id="rwin" value="1500" min="500" max="5000" step="100"></div>
+      <div><label for="iti">Intervalo entre estímulos (ms)</label><input type="number" id="iti" value="500" min="100" max="3000" step="100"></div>
+    </div>
+    <label class="chk"><input type="checkbox" id="redrule" checked> Regra extra: palavra pintada de vermelho → responder o significado</label>
+    <label class="chk"><input type="checkbox" id="fb" checked> Sinalizar erros (borda vermelha)</label>
+    <label class="chk"><input type="checkbox" id="showcam"> Mostrar miniatura da câmera durante a tarefa</label>
+    <label class="chk"><input type="checkbox" id="showlive"> Mostrar painel do pesquisador durante a tarefa</label>
+  </details>
+
+  <button id="bStartCam">Abrir câmera</button>
+  <p class="mute" id="setupMsg" style="margin-top:10px"></p>
+</section>
+
+<!-- 2. POSICIONAMENTO -->
+<section class="scr" id="s-cam">
+  <h2>Posicione o rosto</h2>
+  <p class="mute">Celular apoiado, à altura dos olhos, a ~40 cm. Luz de frente, sem contraluz. Óculos com reflexo atrapalham.</p>
+  <div id="camHere"></div>
+  <span class="pill"><span class="dot" id="faceDot"></span><span id="faceTxt">Carregando modelo…</span></span>
+  <button id="bCamOk" disabled>Rosto bem enquadrado – continuar</button>
+</section>
+
+<!-- 3. EVA PRÉ / PÓS -->
+<section class="scr" id="s-vas">
+  <p class="mute" id="vasWhen">Antes da tarefa</p>
+  <h2>Neste momento, quão mentalmente fatigado(a) você se sente?</h2>
+  <p class="mute">Toque ou arraste na linha. Não há resposta certa.</p>
+  <div class="vas untouched" id="vasBox">
+    <input type="range" id="vas" min="0" max="100" step="1" value="50" aria-label="Escala visual analógica de fadiga mental">
+    <div class="anch"><span>Nada fatigado</span><span>Extremamente fatigado</span></div>
+  </div>
+  <button id="bVas" disabled>Confirmar</button>
+</section>
+
+<!-- 4. LINHA DE BASE -->
+<section class="scr" id="s-cal">
+  <p class="mute" style="text-align:center">Linha de base – olhe para a cruz e pisque normalmente</p>
+  <div class="cross">+</div>
+  <p style="text-align:center;font-variant-numeric:tabular-nums" id="calLeft"></p>
+  <div class="warnbar" id="calWarn">Rosto fora da câmera</div>
+</section>
+
+<!-- 5. INSTRUÇÕES -->
+<section class="scr" id="s-ins">
+  <h2 id="insTitle">Instruções</h2>
+  <div id="insBody"></div>
+  <button id="bGo">Começar</button>
+</section>
+
+<!-- 6. TAREFA -->
+<section class="scr" id="s-task">
+  <div id="taskTop">
+    <span class="pill"><span class="dot" id="tDot"></span><span id="tClock">00:00</span></span>
+    <button class="sec" id="bStop" style="width:auto;margin:0;min-height:40px;padding:8px 14px;font-size:14px">Encerrar</button>
+  </div>
+  <div id="stroopBox">
+    <div id="stim"></div>
+    <div id="resp"></div>
+  </div>
+  <video id="ctrlVid" playsinline style="display:none"></video>
+  <div id="neutral" class="cross" style="display:none">+</div>
+  <div class="warnbar" id="taskWarn">Rosto fora da câmera – volte à posição</div>
+  <div class="live" id="live" style="display:none"></div>
+</section>
+
+<!-- 7. RESULTADOS -->
+<section class="scr" id="s-res">
+  <h1 id="resTitle">Sessão concluída</h1>
+  <p class="mute" id="resSub"></p>
+  <div class="warnbar" id="qWarn"></div>
+  <div class="kpis" id="kpis"></div>
+  <div class="card">
+    <div class="seg" id="metSeg"></div>
+    <div class="fig"><svg id="chart" role="img" aria-label="Métrica por janela de tempo"></svg></div>
+    <p class="mute" style="margin:6px 0 0">Linha tracejada: linha de base. Cada ponto é uma janela de análise.</p>
+  </div>
+  <div class="card">
+    <h2 style="font-size:18px">Exportar dados</h2>
+    <label for="fmt">Formato do CSV</label>
+    <select id="fmt"><option value="br">Excel pt-BR (; e vírgula decimal)</option><option value="int">R / Python / JASP (, e ponto decimal)</option></select>
+    <div class="dl" style="margin-top:12px">
+      <button data-f="resumo">Resumo por janela</button>
+      <button data-f="sessao">Dados da sessão</button>
+      <button data-f="stroop">Ensaios Stroop</button>
+      <button data-f="eventos">Piscadas e eventos</button>
+      <button data-f="quadros" class="sec" style="grid-column:1/-1">Quadro a quadro (bruto)</button>
+    </div>
+    <button id="bShare" class="sec" style="display:none">Compartilhar todos os arquivos</button>
+    <p class="mute" id="dlMsg" style="margin-top:8px"></p>
+  </div>
+  <button id="bNew" class="sec">Nova sessão</button>
+</section>
+
+<div class="modal" id="mStop"><div class="card">
+  <h2>Encerrar a tarefa agora?</h2>
+  <p class="mute">Os dados até aqui serão mantidos e a EVA pós-tarefa será aplicada.</p>
+  <button id="bStopYes">Encerrar</button><button class="sec" id="bStopNo">Continuar a tarefa</button>
+</div></div>
+
+<!-- elemento de câmera (persistente entre telas) -->
+<div class="camwrap" id="cam" style="display:none"><video id="vid" playsinline muted autoplay></video><canvas id="ov"></canvas></div>
+
+<!-- ===== NÚCLEO DE ANÁLISE (sem dependências; testável fora do navegador) ===== -->
+<script id="core">
+var Core = (function(){
+  const R_EYE=[33,160,158,133,153,144], L_EYE=[362,385,387,263,373,380];
+  const R_IRIS=468, L_IRIS=473;
+  function d(a,b,W,H){return Math.hypot((a.x-b.x)*W,(a.y-b.y)*H);}
+  function ear(lm,idx,W,H){const p=idx.map(i=>lm[i]);return (d(p[1],p[5],W,H)+d(p[2],p[4],W,H))/(2*d(p[0],p[3],W,H));}
+  function irisRatio(lm,a,b,c,W,H){
+    const ax=lm[a].x*W,ay=lm[a].y*H,bx=lm[b].x*W,by=lm[b].y*H,cx=lm[c].x*W,cy=lm[c].y*H;
+    const vx=bx-ax,vy=by-ay,L2=vx*vx+vy*vy,wx=cx-ax,wy=cy-ay;
+    return [(wx*vx+wy*vy)/L2,(vx*wy-vy*wx)/L2];
+  }
+  function gaze(lm,W,H){
+    if(lm.length<478) return [NaN,NaN];
+    const r=irisRatio(lm,33,133,R_IRIS,W,H), l=irisRatio(lm,362,263,L_IRIS,W,H);
+    return [(r[0]+l[0])/2,(r[1]+l[1])/2];
+  }
+  function headPose(m){
+    if(!m||m.length<16) return [NaN,NaN,NaN];
+    // MediaPipe usa coluna-major; confere pela posição da translação (z ~ -30..-60)
+    let a=m; if(Math.abs(m[11])>Math.abs(m[14])) a=[m[0],m[4],m[8],m[12],m[1],m[5],m[9],m[13],m[2],m[6],m[10],m[14],m[3],m[7],m[11],m[15]];
+    const R00=a[0],R10=a[1],R20=a[2],R21=a[6],R22=a[10],k=180/Math.PI;
+    return [Math.asin(Math.max(-1,Math.min(1,-R20)))*k, Math.atan2(R21,R22)*k, Math.atan2(R10,R00)*k]; // yaw, pitch, roll
+  }
+  function pct(arr,p){const s=arr.filter(Number.isFinite).sort((x,y)=>x-y);if(!s.length)return NaN;const i=(s.length-1)*p,lo=Math.floor(i),hi=Math.ceil(i);return s[lo]+(s[hi]-s[lo])*(i-lo);}
+  function mean(a){const s=a.filter(Number.isFinite);return s.length?s.reduce((x,y)=>x+y,0)/s.length:NaN;}
+  function sd(a){const s=a.filter(Number.isFinite);if(s.length<2)return NaN;const m=mean(s);return Math.sqrt(s.reduce((x,y)=>x+(y-m)**2,0)/(s.length-1));}
+  function clamp(x){return Math.max(0,Math.min(1,x));}
+
+  function calibrate(frames){
+    const e=frames.filter(f=>f.f).map(f=>(f.el+f.er)/2);
+    const open=pct(e,0.5); let closed=pct(e,0.02);
+    const fallback=!(open-closed>0.4*open);
+    if(fallback) closed=0.35*open;
+    return {earOpen:open,earClosed:closed,fallback:fallback,nFrames:e.length};
+  }
+  function closure(f,cal,src){
+    if(!f.f) return NaN;
+    if(src==='bs') return clamp((f.bl+f.br)/2);
+    return clamp((cal.earOpen-(f.el+f.er)/2)/(cal.earOpen-cal.earClosed));
+  }
+  // Detector de piscadas com histerese: entra c>=0.5, sai c<0.3; pico >=0.7; >500 ms = fechamento longo
+  function Blinker(){
+    let inB=false,t0=0,peak=0,lost=false; const ev=[];
+    return {ev:ev,step:function(t,c,ph){
+      if(!Number.isFinite(c)){ if(inB) lost=true; return null; }
+      if(!inB){ if(c>=0.5){inB=true;t0=t;peak=c;lost=false;} return null; }
+      peak=Math.max(peak,c);
+      if(c<0.3){ inB=false; const dur=t-t0;
+        if(lost||peak<0.7) return null;
+        const e={tipo:dur>500?'fechamento_longo':'piscada',ini:t0,fim:t,dur:dur,pico:peak,fase:ph}; ev.push(e); return e; }
+      return null;
+    }};
+  }
+  function analyze(frames,trials,cal,src,winS,taskStart,taskEnd,calEnd){
+    const B=Blinker(); const c=new Array(frames.length);
+    for(let i=0;i<frames.length;i++){c[i]=closure(frames[i],cal,src);B.step(frames[i].t,c[i],frames[i].ph);}
+    const ev=B.ev.slice();
+    // movimentos oculares rápidos (proxy de sacada): velocidade do olhar normalizado > 1.5 larguras de olho/s
+    let lastS=-1e9;
+    for(let i=1;i<frames.length;i++){
+      const a=frames[i-1],b=frames[i],dt=(b.t-a.t)/1000;
+      if(!a.f||!b.f||dt<=0||dt>0.2||!(c[i]<0.5&&c[i-1]<0.5)) continue;
+      const v=Math.hypot(b.gx-a.gx,b.gy-a.gy)/dt;
+      if(v>1.5&&b.t-lastS>100){ev.push({tipo:'mov_rapido',ini:a.t,fim:b.t,dur:b.t-a.t,pico:v,fase:b.ph});lastS=b.t;}
+    }
+    ev.sort((x,y)=>x.ini-y.ini);
+    function seg(name,t0,t1){
+      let tot=0,face=0,clo=0,csum=0,cn=0,nf=0; const gx=[],gy=[],yaw=[],pit=[];
+      for(let i=0;i<frames.length;i++){const f=frames[i]; if(f.t<t0||f.t>=t1) continue; nf++;
+        const dt=i+1<frames.length?Math.min(frames[i+1].t-f.t,200):0; tot+=dt;
+        if(f.f){face+=dt; if(c[i]>=0.8) clo+=dt; csum+=c[i]; cn++; yaw.push(f.yaw); pit.push(f.pitch); if(c[i]<0.5){gx.push(f.gx);gy.push(f.gy);}}}
+      const bl=ev.filter(e=>e.tipo==='piscada'&&e.ini>=t0&&e.ini<t1), lg=ev.filter(e=>e.tipo==='fechamento_longo'&&e.ini>=t0&&e.ini<t1), sc=ev.filter(e=>e.tipo==='mov_rapido'&&e.ini>=t0&&e.ini<t1);
+      const faceMin=face/60000, tr=trials.filter(r=>r.t>=t0&&r.t<t1), ans=tr.filter(r=>r.resposta!==''), ok=tr.filter(r=>r.correto===1);
+      const sdx=sd(gx),sdy=sd(gy);
+      return {segmento:name,inicio_s:t0/1000,fim_s:Math.min(t1,frames.length?frames[frames.length-1].t:t1)/1000,
+        quadros:nf,fps:tot>0?nf/(tot/1000):NaN,deteccao_rosto_pct:tot>0?100*face/tot:NaN,
+        piscadas_n:bl.length,piscadas_por_min:faceMin>0?bl.length/faceMin:NaN,
+        duracao_piscada_media_ms:mean(bl.map(e=>e.dur)),duracao_piscada_dp_ms:sd(bl.map(e=>e.dur)),
+        fechamentos_longos_n:lg.length,perclos_pct:face>0?100*clo/face:NaN,fechamento_medio:cn?csum/cn:NaN,
+        dispersao_olhar:Math.sqrt(sdx*sdx+sdy*sdy),mov_rapidos_por_min:faceMin>0?sc.length/faceMin:NaN,
+        yaw_dp_graus:sd(yaw),pitch_medio_graus:mean(pit),
+        stroop_n:tr.length,stroop_acuracia_pct:tr.length?100*ok.length/tr.length:NaN,
+        stroop_tr_medio_ms:mean(ok.map(r=>r.tr_ms)),stroop_omissoes:tr.length-ans.length};
+    }
+    const rows=[seg('linha_de_base',0,calEnd)];
+    const W=winS*1000; let k=1;
+    for(let t=taskStart;t<taskEnd;t+=W){ if(taskEnd-t<W*0.5&&k>1) break; rows.push(seg('janela_'+k,t,Math.min(t+W,taskEnd))); k++; }
+    rows.push(seg('tarefa_total',taskStart,taskEnd));
+    return {rows:rows,events:ev,closure:c};
+  }
+  function toCSV(rows,cols,fmt){
+    const sep=fmt==='br'?';':',';
+    const cell=v=>{ if(v===null||v===undefined) return '';
+      if(typeof v==='number'){ if(!Number.isFinite(v)) return ''; let s=Number.isInteger(v)?String(v):v.toFixed(4).replace(/\.?0+$/,''); return fmt==='br'?s.replace('.',','):s; }
+      const s=String(v); return /[;,"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; };
+    return '﻿'+[cols.join(sep)].concat(rows.map(r=>cols.map(k=>cell(r[k])).join(sep))).join('\r\n');
+  }
+  return {ear:ear,gaze:gaze,headPose:headPose,calibrate:calibrate,closure:closure,Blinker:Blinker,analyze:analyze,toCSV:toCSV,pct:pct,mean:mean,R_EYE:R_EYE,L_EYE:L_EYE};
+})();
+if(typeof module!=='undefined') module.exports=Core;
+</script>
+
+<!-- ===== APLICATIVO ===== -->
+<script type="module">
+const VERSION='0.1.0';
+const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35';
+const MODEL='https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+const $=id=>document.getElementById(id);
+const S={cfg:null,lmk:null,stream:null,frames:[],trials:[],phase:'idle',t0:0,calEnd:0,taskStart:0,taskEnd:0,cal:null,vasPre:null,vasPost:null,
+  lastVT:-1,faceOkAt:0,blinkLive:null,liveBlinks:0,wake:null,fpsCount:0,fpsT:0,fps:0,hidden:[],res:null,started:null,bsIdx:null};
+
+function show(id){document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id));window.scrollTo(0,0);}
+function now(){return performance.now()-S.t0;}
+function fmtClock(ms){const s=Math.max(0,Math.floor(ms/1000));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+$('cond').addEventListener('change',()=>{$('vidPick').style.display=$('cond').value==='video'?'block':'none';});
+
+// ---------- câmera + modelo ----------
+async function loadModel(){
+  const {FaceLandmarker,FilesetResolver}=await import(MP+'/vision_bundle.mjs');
+  const fs=await FilesetResolver.forVisionTasks(MP+'/wasm');
+  const opts=d=>({baseOptions:{modelAssetPath:MODEL,delegate:d},runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true,outputFacialTransformationMatrixes:true,minFaceDetectionConfidence:0.5,minFacePresenceConfidence:0.5,minTrackingConfidence:0.5});
+  try{return await FaceLandmarker.createFromOptions(fs,opts('GPU'));}catch(e){return await FaceLandmarker.createFromOptions(fs,opts('CPU'));}
+}
+$('bStartCam').addEventListener('click',async()=>{
+  const pid=$('pid').value.trim(); const msg=$('setupMsg');
+  if(!pid){msg.textContent='Informe o ID do participante.';$('pid').focus();return;}
+  if($('cond').value==='video'&&!$('vfile').files[0]){msg.textContent='Escolha o arquivo de vídeo do controle.';return;}
+  if(!window.isSecureContext||!navigator.mediaDevices){msg.textContent='A câmera só funciona com a página aberta em endereço https://.';return;}
+  const n=id=>Number($(id).value);
+  S.cfg={pid:pid,cond:$('cond').value,dur:Math.max(1,n('dur')),win:Math.max(10,n('win')),cal:Math.max(15,n('cal')),src:$('src').value,
+    pinc:Math.min(100,Math.max(0,n('pinc')))/100,rwin:n('rwin'),iti:n('iti'),redrule:$('redrule').checked,fb:$('fb').checked,showcam:$('showcam').checked,showlive:$('showlive').checked};
+  $('bStartCam').disabled=true; msg.textContent='Abrindo câmera…';
+  try{
+    S.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}},audio:false});
+  }catch(e){msg.textContent='Sem acesso à câmera: '+e.name+'. Libere a permissão no navegador.';$('bStartCam').disabled=false;return;}
+  $('cam').style.display='block'; const v=$('vid'); v.srcObject=S.stream; await v.play().catch(()=>{});
+  $('camHere').appendChild($('cam')); show('s-cam'); msg.textContent='';
+  try{ S.lmk=await loadModel(); $('faceTxt').textContent='Procurando rosto…'; }
+  catch(e){ $('faceTxt').textContent='Falha ao carregar o modelo (verifique a internet).'; return; }
+  S.t0=performance.now(); S.phase='check'; requestAnimationFrame(loop);
+});
+
+// ---------- laço de processamento ----------
+function loop(){
+  const v=$('vid');
+  if(S.lmk&&v.readyState>=2&&v.currentTime!==S.lastVT){
+    S.lastVT=v.currentTime;
+    const ts=performance.now(); let r=null;
+    try{r=S.lmk.detectForVideo(v,ts);}catch(e){}
+    onResult(r,ts-S.t0,v.videoWidth,v.videoHeight);
+  }
+  if(S.phase!=='done') requestAnimationFrame(loop);
+}
+function onResult(r,t,W,H){
+  const lm=r&&r.faceLandmarks&&r.faceLandmarks[0];
+  const f={t:t,ph:S.phase==='cal'?'cal':'task',f:lm?1:0,el:NaN,er:NaN,bl:NaN,br:NaN,gx:NaN,gy:NaN,yaw:NaN,pitch:NaN,roll:NaN};
+  if(lm){
+    f.el=Core.ear(lm,Core.L_EYE,W,H); f.er=Core.ear(lm,Core.R_EYE,W,H);
+    const g=Core.gaze(lm,W,H); f.gx=g[0]; f.gy=g[1];
+    const bs=r.faceBlendshapes&&r.faceBlendshapes[0]&&r.faceBlendshapes[0].categories;
+    if(bs){ if(!S.bsIdx){S.bsIdx={};bs.forEach((c,i)=>S.bsIdx[c.categoryName]=i);}
+      f.bl=bs[S.bsIdx.eyeBlinkLeft]?.score; f.br=bs[S.bsIdx.eyeBlinkRight]?.score; }
+    const m=r.facialTransformationMatrixes&&r.facialTransformationMatrixes[0];
+    const hp=Core.headPose(m&&m.data); f.yaw=hp[0]; f.pitch=hp[1]; f.roll=hp[2];
+    S.faceOkAt=t;
+  }
+  // fps
+  S.fpsCount++; if(t-S.fpsT>=1000){S.fps=S.fpsCount*1000/(t-S.fpsT);S.fpsCount=0;S.fpsT=t;}
+  const lost=t-S.faceOkAt>1500;
+  if(S.phase==='check'){
+    drawOverlay(lm,W,H);
+    $('faceDot').classList.toggle('ok',!!lm);
+    $('faceTxt').textContent=lm?('Rosto detectado · '+S.fps.toFixed(0)+' qps'):'Rosto não detectado';
+    if(lm) $('bCamOk').disabled=false;
+  } else if(S.phase==='cal'||S.phase==='task'){
+    S.frames.push(f);
+    if(S.phase==='cal'){ $('calWarn').classList.toggle('on',lost); const left=S.calEnd-t; $('calLeft').textContent=fmtClock(left); if(left<=0) endCal(); }
+    else{
+      $('taskWarn').classList.toggle('on',lost); $('tDot').classList.toggle('ok',!lost);
+      const el=t-S.taskStart; $('tClock').textContent=fmtClock(el)+' / '+fmtClock(S.cfg.dur*60000);
+      if(S.blinkLive){ const c=Core.closure(f,S.cal,S.cfg.src); const be=S.blinkLive.step(t,c,'task'); if(be&&be.tipo==='piscada') S.liveBlinks++;
+        if(S.cfg.showlive&&S.frames.length%10===0) $('live').textContent=`qps ${S.fps.toFixed(0)} · rosto ${lm?'ok':'—'} · fechamento ${Number.isFinite(c)?c.toFixed(2):'—'} · piscadas ${S.liveBlinks} (${(S.liveBlinks/Math.max(el/60000,0.1)).toFixed(1)}/min) · ensaios ${S.trials.length}`; }
+      if(el>=S.cfg.dur*60000) endTask();
+    }
+  }
+}
+function drawOverlay(lm,W,H){
+  const c=$('ov'),r=c.getBoundingClientRect(); c.width=r.width*devicePixelRatio; c.height=r.height*devicePixelRatio;
+  const g=c.getContext('2d'); g.clearRect(0,0,c.width,c.height); if(!lm) return;
+  // object-fit:cover → mapeia coordenadas normalizadas
+  const s=Math.max(c.width/W,c.height/H),ox=(c.width-W*s)/2,oy=(c.height-H*s)/2;
+  g.fillStyle='#7d88ff'; g.strokeStyle='#7d88ff'; g.lineWidth=2*devicePixelRatio;
+  [Core.R_EYE,Core.L_EYE].forEach(idx=>{g.beginPath();[0,1,2,3,4,5,0].forEach((k,i)=>{const p=lm[idx[k]];const x=ox+p.x*W*s,y=oy+p.y*H*s;i?g.lineTo(x,y):g.moveTo(x,y);});g.stroke();});
+  if(lm.length>=478)[468,473].forEach(i=>{g.beginPath();g.arc(ox+lm[i].x*W*s,oy+lm[i].y*H*s,3*devicePixelRatio,0,7);g.fill();});
+}
+
+// ---------- fluxo ----------
+let vasStage='pre';
+$('bCamOk').addEventListener('click',()=>{ askVas('pre'); });
+function askVas(stage){
+  vasStage=stage; $('vasWhen').textContent=stage==='pre'?'Antes da tarefa':'Depois da tarefa';
+  $('vas').value=50; $('vasBox').classList.add('untouched'); $('bVas').disabled=true; show('s-vas');
+}
+['input','pointerdown','change'].forEach(e=>$('vas').addEventListener(e,()=>{$('vasBox').classList.remove('untouched');$('bVas').disabled=false;}));
+$('bVas').addEventListener('click',()=>{
+  const v=Number($('vas').value);
+  if(vasStage==='pre'){ S.vasPre=v; startCal(); } else { S.vasPost=v; finish(); }
+});
+async function keepAwake(){ try{ if('wakeLock' in navigator) S.wake=await navigator.wakeLock.request('screen'); }catch(e){} }
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible'&&(S.phase==='cal'||S.phase==='task')) keepAwake();
+  if(S.phase==='cal'||S.phase==='task') S.hidden.push({tipo:document.visibilityState==='hidden'?'pagina_oculta':'pagina_visivel',ini:now(),fim:now(),dur:0,pico:'',fase:S.phase});
+});
+function camMode(){ const c=$('cam'); document.body.appendChild(c); c.classList.add('mini'); c.classList.toggle('ghost',!S.cfg.showcam); }
+function startCal(){
+  S.started=new Date(); S.frames=[]; S.trials=[]; S.hidden=[];
+  S.t0=performance.now(); S.faceOkAt=0; S.fpsT=0; S.fpsCount=0;
+  S.calEnd=S.cfg.cal*1000; S.phase='cal'; camMode(); keepAwake(); show('s-cal');
+}
+function endCal(){
+  S.phase='wait';
+  S.cal=Core.calibrate(S.frames.filter(f=>f.ph==='cal'));
+  const c=S.cfg.cond;
+  $('insTitle').textContent=c==='stroop'?'Tarefa de Stroop':c==='video'?'Assista ao vídeo':'Registro';
+  $('insBody').innerHTML=c==='stroop'
+    ? `<p>Uma palavra de cor vai aparecer pintada com uma cor. Toque no botão com o nome da <b>cor da tinta</b>, não da palavra.</p>${S.cfg.redrule?'<p><b>Exceção:</b> se a palavra estiver pintada de <span style="color:#d42a2a;font-weight:700">vermelho</span>, toque no <b>significado da palavra</b>.</p>':''}<p>Responda o mais rápido e corretamente possível. A tarefa dura ${S.cfg.dur} min.</p>`
+    : c==='video' ? `<p>Assista ao vídeo com atenção, mantendo o rosto de frente para a câmera, por ${S.cfg.dur} min.</p>`
+    : `<p>Mantenha o olhar na tela e o rosto de frente para a câmera por ${S.cfg.dur} min.</p>`;
+  show('s-ins');
+}
+$('bGo').addEventListener('click',()=>{
+  S.taskStart=now(); S.taskEnd=S.taskStart+S.cfg.dur*60000; S.phase='task';
+  S.blinkLive=Core.Blinker(); S.liveBlinks=0;
+  $('live').style.display=S.cfg.showlive?'block':'none';
+  $('stroopBox').style.display=S.cfg.cond==='stroop'?'block':'none';
+  $('ctrlVid').style.display=S.cfg.cond==='video'?'block':'none';
+  $('neutral').style.display=S.cfg.cond==='registro'?'block':'none';
+  show('s-task');
+  if(S.cfg.cond==='stroop') Stroop.start();
+  if(S.cfg.cond==='video'){ const v=$('ctrlVid'); v.src=URL.createObjectURL($('vfile').files[0]); v.loop=true; v.play().catch(()=>{v.controls=true;}); }
+});
+$('bStop').addEventListener('click',()=>$('mStop').classList.add('on'));
+$('bStopNo').addEventListener('click',()=>$('mStop').classList.remove('on'));
+$('bStopYes').addEventListener('click',()=>{$('mStop').classList.remove('on');endTask();});
+function endTask(){
+  if(S.phase!=='task') return;
+  S.taskEnd=Math.min(S.taskEnd,now()); S.phase='post';
+  Stroop.stop(); const v=$('ctrlVid'); v.pause();
+  $('cam').classList.add('ghost'); askVas('post');
+}
+
+// ---------- Stroop ----------
+const COLORS=[{n:'AZUL',c:'#1f5bd8'},{n:'VERMELHO',c:'#d42a2a'},{n:'VERDE',c:'#1e9e4a'},{n:'AMARELO',c:'#d9a800'}];
+const Stroop={timer:null,cur:null,on:false,
+  start(){ this.on=true; $('resp').innerHTML=COLORS.map((c,i)=>`<button data-i="${i}">${c.n}</button>`).join('');
+    $('resp').querySelectorAll('button').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();this.answer(Number(b.dataset.i));}));
+    this.next(); },
+  stop(){ this.on=false; clearTimeout(this.timer); this.cur=null; /* ensaio interrompido pelo fim do tempo é descartado */ $('stim').textContent=''; },
+  next(){ if(!this.on) return;
+    const ink=Math.floor(Math.random()*4); let word=ink;
+    if(Math.random()<S.cfg.pinc){ do{word=Math.floor(Math.random()*4);}while(word===ink); }
+    const rule=S.cfg.redrule&&ink===1, correct=rule?word:ink;
+    this.cur={t:now(),ink,word,rule,correct};
+    const st=$('stim'); st.textContent=COLORS[word].n; st.style.color=COLORS[ink].c; st.classList.remove('err');
+    this.timer=setTimeout(()=>{ this.log(''); this.blank(); },S.cfg.rwin); },
+  answer(i){ if(!this.cur) return; clearTimeout(this.timer); const ok=this.log(i);
+    if(!ok&&S.cfg.fb) $('stim').classList.add('err'); this.blank(); },
+  log(resp){ const c=this.cur; if(!c) return false; this.cur=null;
+    const ok=resp!==''&&resp===c.correct;
+    S.trials.push({ensaio:S.trials.length+1,t:c.t,t_s:c.t/1000,palavra:COLORS[c.word].n,cor_tinta:COLORS[c.ink].n,congruente:c.word===c.ink?1:0,regra_vermelho:c.rule?1:0,
+      resposta_correta:COLORS[c.correct].n,resposta:resp===''?'':COLORS[resp].n,correto:ok?1:0,tr_ms:resp===''?NaN:Math.round(now()-c.t)});
+    return ok; },
+  blank(){ const st=$('stim'); setTimeout(()=>{ if(this.on){ st.textContent='+'; st.style.color='var(--mute)'; } },S.cfg.fb?200:0);
+    this.timer=setTimeout(()=>this.next(),S.cfg.iti); }
+};
+
+// ---------- resultados ----------
+function finish(){
+  S.phase='done'; if(S.wake) S.wake.release().catch(()=>{});
+  if(S.stream) S.stream.getTracks().forEach(t=>t.stop()); $('cam').style.display='none';
+  S.res=Core.analyze(S.frames,S.trials,S.cal,S.cfg.src,S.cfg.win,S.taskStart,S.taskEnd,S.calEnd);
+  S.res.events=S.res.events.concat(S.hidden).sort((a,b)=>a.ini-b.ini);
+  renderResults(); show('s-res');
+}
+const n1=(x,d=1)=>Number.isFinite(x)?x.toLocaleString('pt-BR',{maximumFractionDigits:d,minimumFractionDigits:d}):'—';
+function renderResults(){
+  const R=S.res.rows, base=R[0], tot=R.at(-1), wins=R.filter(r=>r.segmento.startsWith('janela_')), last=wins.at(-1)||tot;
+  $('resSub').textContent=`${S.cfg.pid} · ${({stroop:'Stroop',video:'Controle – vídeo',registro:'Somente registro'})[S.cfg.cond]} · ${n1((S.taskEnd-S.taskStart)/60000)} min de tarefa`;
+  const q=[]; if(tot.deteccao_rosto_pct<80) q.push(`rosto detectado em só ${n1(tot.deteccao_rosto_pct,0)}% do tempo`);
+  if(tot.fps<15) q.push(`taxa de quadros baixa (${n1(tot.fps,0)} qps), piscadas curtas podem ser perdidas`);
+  if(S.cal.fallback&&S.cfg.src==='ear') q.push('poucas piscadas na linha de base: limiar de fechamento estimado');
+  $('qWarn').textContent=q.length?'Atenção à qualidade: '+q.join('; ')+'.':''; $('qWarn').classList.toggle('on',q.length>0);
+  const k=[[`${S.vasPre} → ${S.vasPost}`,'EVA de fadiga mental (0–100)'],
+    [`${n1(base.piscadas_por_min)} → ${n1(last.piscadas_por_min)}`,'Piscadas/min: base → última janela'],
+    [`${n1(base.duracao_piscada_media_ms,0)} → ${n1(last.duracao_piscada_media_ms,0)} ms`,'Duração média da piscada'],
+    [`${n1(base.perclos_pct)} → ${n1(last.perclos_pct)}%`,'PERCLOS (olho ≥80% fechado)']];
+  if(S.cfg.cond==='stroop') k.push([`${n1(tot.stroop_acuracia_pct)}%`,`Acurácia Stroop (${tot.stroop_n} ensaios)`],[`${n1(tot.stroop_tr_medio_ms,0)} ms`,'TR médio (acertos)']);
+  k.push([`${n1(tot.deteccao_rosto_pct,0)}%`,'Rosto detectado na tarefa'],[`${n1(tot.fps,0)} qps`,'Quadros por segundo']);
+  $('kpis').innerHTML=k.map(x=>`<div class="kpi"><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join('');
+  const mets=[['piscadas_por_min','Piscadas/min'],['duracao_piscada_media_ms','Duração (ms)'],['perclos_pct','PERCLOS %'],['dispersao_olhar','Dispersão olhar']];
+  if(S.cfg.cond==='stroop') mets.push(['stroop_tr_medio_ms','TR (ms)'],['stroop_acuracia_pct','Acurácia %']);
+  $('metSeg').innerHTML=mets.map((m,i)=>`<button data-m="${m[0]}" class="${i?'':'on'}">${m[1]}</button>`).join('');
+  $('metSeg').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{$('metSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));chartM=b.dataset.m;draw();}));
+  chartM=mets[0][0]; draw();
+  $('bShare').style.display=(navigator.canShare&&navigator.canShare({files:[new File(['x'],'t.csv',{type:'text/csv'})]}))?'block':'none';
+}
+let chartM='piscadas_por_min';
+const svg=$('chart');
+function draw(){
+  if(!S.res) return; const W=svg.clientWidth,H=svg.clientHeight; if(!W) return;
+  const R=S.res.rows, wins=R.filter(r=>r.segmento.startsWith('janela_')), base=R[0][chartM];
+  const ys=wins.map(r=>r[chartM]).concat([base]).filter(Number.isFinite);
+  if(!ys.length){svg.innerHTML=`<text x="12" y="24" fill="currentColor" font-size="14">Sem dados para esta métrica</text>`;return;}
+  let lo=Math.min(...ys),hi=Math.max(...ys); if(hi===lo){hi+=1;lo=Math.max(0,lo-1);} const pad=(hi-lo)*0.12; lo-=pad; hi+=pad;
+  const L=44,Rr=12,T=12,B=26,x=i=>L+(wins.length<2?(W-L-Rr)/2:i*(W-L-Rr)/(wins.length-1)),y=v=>T+(1-(v-lo)/(hi-lo))*(H-T-B);
+  const pts=wins.map((r,i)=>Number.isFinite(r[chartM])?[x(i),y(r[chartM])]:null).filter(Boolean);
+  const tk=[lo+pad,(lo+hi)/2,hi-pad];
+  let s=tk.map(v=>`<line x1="${L}" x2="${W-Rr}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".12"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="currentColor" opacity=".7">${n1(v,v>=100?0:1)}</text>`).join('');
+  if(Number.isFinite(base)) s+=`<line x1="${L}" x2="${W-Rr}" y1="${y(base)}" y2="${y(base)}" style="stroke:var(--mute)" stroke-dasharray="5 4" stroke-width="1.5"/>`;
+  s+=`<polyline fill="none" style="stroke:var(--acc2)" stroke-width="2.5" points="${pts.map(p=>p.join(',')).join(' ')}"/>`+pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" style="fill:var(--acc2)"/>`).join('');
+  const step=Math.max(1,Math.ceil(wins.length/(W<520?5:10)));
+  s+=wins.map((r,i)=>i%step?'':`<text x="${x(i)}" y="${H-8}" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">${Math.round(r.fim_s/60*10)/10}′</text>`).join('');
+  svg.innerHTML=s;
+}
+const ro=new ResizeObserver(draw); ro.observe(svg);
+
+// ---------- exportação ----------
+const COLS={
+  resumo:['segmento','inicio_s','fim_s','quadros','fps','deteccao_rosto_pct','piscadas_n','piscadas_por_min','duracao_piscada_media_ms','duracao_piscada_dp_ms','fechamentos_longos_n','perclos_pct','fechamento_medio','dispersao_olhar','mov_rapidos_por_min','yaw_dp_graus','pitch_medio_graus','stroop_n','stroop_acuracia_pct','stroop_tr_medio_ms','stroop_omissoes'],
+  stroop:['ensaio','t_s','palavra','cor_tinta','congruente','regra_vermelho','resposta_correta','resposta','correto','tr_ms'],
+  eventos:['tipo','fase','ini_s','fim_s','dur','pico'],
+  quadros:['t_ms','fase','rosto','ear_esq','ear_dir','fechamento','blink_bs_esq','blink_bs_dir','olhar_x','olhar_y','yaw','pitch','roll'],
+  sessao:['campo','valor']};
+function stamp(){const d=S.started||new Date(),p=x=>String(x).padStart(2,'0');return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;}
+function build(kind){
+  const fmt=$('fmt').value; let rows;
+  if(kind==='resumo') rows=S.res.rows;
+  else if(kind==='stroop') rows=S.trials;
+  else if(kind==='eventos') rows=S.res.events.map(e=>({tipo:e.tipo,fase:e.fase,ini_s:e.ini/1000,fim_s:e.fim/1000,dur:e.dur,pico:e.pico}));
+  else if(kind==='quadros') rows=S.frames.map((f,i)=>({t_ms:Math.round(f.t),fase:f.ph,rosto:f.f,ear_esq:f.el,ear_dir:f.er,fechamento:S.res.closure[i],blink_bs_esq:f.bl,blink_bs_dir:f.br,olhar_x:f.gx,olhar_y:f.gy,yaw:f.yaw,pitch:f.pitch,roll:f.roll}));
+  else{ const c=S.cfg; rows=Object.entries({participante:c.pid,condicao:c.cond,inicio:S.started.toISOString(),duracao_prevista_min:c.dur,duracao_real_min:(S.taskEnd-S.taskStart)/60000,
+    eva_pre:S.vasPre,eva_pos:S.vasPost,linha_base_s:c.cal,janela_s:c.win,fonte_piscada:c.src,ear_aberto:S.cal.earOpen,ear_fechado:S.cal.earClosed,limiar_estimado:S.cal.fallback?1:0,
+    stroop_incongruentes_pct:c.pinc*100,stroop_resposta_ms:c.rwin,stroop_intervalo_ms:c.iti,stroop_regra_vermelho:c.redrule?1:0,
+    criterios:'piscada: fechamento>=0.5 ate <0.3, pico>=0.7, <=500 ms; fechamento_longo >500 ms; PERCLOS: fechamento>=0.8; mov_rapido: >1.5 larguras de olho/s',
+    dispositivo:navigator.userAgent,app_versao:VERSION}).map(([k,v])=>({campo:k,valor:v})); }
+  const name=`${S.cfg.pid}_${S.cfg.cond}_${stamp()}_${kind}.csv`.replace(/[^\w.\-]/g,'_');
+  return new File([Core.toCSV(rows,COLS[kind],fmt)],name,{type:'text/csv'});
+}
+function save(file){ const a=document.createElement('a'); a.href=URL.createObjectURL(file); a.download=file.name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000); $('dlMsg').textContent='Arquivo gerado: '+file.name; }
+document.querySelectorAll('.dl button').forEach(b=>b.addEventListener('click',()=>save(build(b.dataset.f))));
+$('bShare').addEventListener('click',async()=>{ const files=['resumo','sessao','stroop','eventos','quadros'].filter(k=>k!=='stroop'||S.trials.length).map(build);
+  try{ await navigator.share({files:files,title:'OcuFadiga '+S.cfg.pid}); }catch(e){ if(e.name!=='AbortError') $('dlMsg').textContent='Não foi possível compartilhar; use os botões de download.'; } });
+$('bNew').addEventListener('click',()=>location.reload());
+</script>
+</body>
+</html>
